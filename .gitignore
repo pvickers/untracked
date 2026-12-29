@@ -1,0 +1,6 @@
+node_modules/
+itch/dist/
+itch/untracked-itch.zip
+test/out/
+.env*
+.DS_Store

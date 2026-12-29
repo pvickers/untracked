@@ -1,0 +1,3 @@
+// A game opened in its own tab, or from the Home Screen, brings its progress along. Whichever has more goals done wins, and what's already here wins a tie
+const m = location.hash.match(/^#(?:full-)?save=(.+)$/), done = s => { try { return JSON.parse(s).done.length; } catch { return -1; } };
+if (m) { window.wantsFull = location.hash.startsWith('#full-'); try { const o = JSON.parse(decodeURIComponent(m[1])), mine = localStorage.getItem('untracked-goals'); if (!mine || !navigator.standalone && done(o['untracked-goals']) > done(mine)) for (const [k, v] of Object.entries(o)) if (/^untracked-[a-z]+$/.test(k) && typeof v === 'string') localStorage.setItem(k, v); } catch {} history.replaceState(null, '', location.pathname + location.search); }

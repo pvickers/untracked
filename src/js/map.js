@@ -1,0 +1,60 @@
+// Trail map in the corner of the screen, drawn like the printed ones: summit at the top, valley at the bottom.
+// Width is stretched against length so the two runs read clearly, and squeezed towards the edges so the far sides fit.
+import { PISTES, GULLIES, FACES, TOP_Z, LINE, X0, Z0, CELL, NX, clamp } from './mountain.js';
+import { LIFTS, sites, arches } from './layout.js';
+import { TOWS } from './tow.js';
+import { DROPS } from './secrets.js';
+import { PARKS, WILD, lane } from './park.js';
+import { DEN } from './den.js';
+import { POSTS } from './posts.js';
+import { woods, WOODS, TURN } from './backwoods.js';
+const W = 204, H = 440, K = 2, XR = 445, ZT = -1290, ZB = 4330, NEAR = 300, FAR = 720, U0 = NEAR / XR, px = x => { const a = Math.abs(x); return W / 2 + Math.sign(x) * (a < NEAR ? a / XR : U0 + (a - NEAR) / (FAR - NEAR) * (1 - U0)) * W / 2; }, xp = i => { const u = (i - W / 2) / W * 2, a = Math.abs(u); return Math.sign(u) * (a < U0 ? a * XR : NEAR + (a - U0) / (1 - U0) * (FAR - NEAR)); }, py = z => (z - ZT) / (ZB - ZT) * H;
+const RUN = ['#1f5fae', '#b92d26'], PARK = '#e8641e', INK = '#12242f', FONT = '"Barlow Semi Condensed","Arial Narrow",sans-serif';
+export class TrailMap {
+  constructor(canvas, world, crew) { this.c = canvas; canvas.width = W * K; canvas.height = H * K; this.g = canvas.getContext('2d'); this.w = world; this.crew = crew; this.size(true); this.land(); this.print(); document.fonts?.load?.(`600 13px ${FONT}`).then(() => this.print()).catch(() => {}); }
+  // Shaded relief and forest
+  land() {
+    const c = this.relief = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), o = {}, s = this.w.surf;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = xp(i + .5), z = ZT + (j + .5) / H * (ZB - ZT); this.w.sample(x, z, o); const l = clamp(.90 + (o.hx * .34 - (o.hz + .3) * .22), .5, 1), k = (Math.round((z - Z0) / CELL) * NX + Math.round((x - X0) / CELL)) * 4; let t = 0; for (const a of [-2, 0, 2]) for (const b of [-8, -4, 0, 4, 8]) t += s[k + (a + b * NX) * 4 + 2] || 0; t = clamp((t - 260) / 1350, 0, .8);
+      const m = (l - .5) * 2; im.data.set([[158, 247, 92], [188, 250, 122], [218, 253, 112]].map(([lo, hi, tr]) => (lo + (hi - lo) * m) * (1 - t) + tr * t).concat(255), (j * W + i) * 4); }
+    g.putImageData(im, 0, 0);
+  }
+  // Everything that doesn't move
+  print() {
+    const c = this.base = document.createElement('canvas'); c.width = W * K; c.height = H * K; const g = c.getContext('2d'); g.scale(K, K); g.drawImage(this.relief, 0, 0, W, H); g.lineJoin = g.lineCap = 'round';
+    const line = (f, a, b, col, w, dash = []) => { g.beginPath(); for (let z = a; z <= b; z += 15) g.lineTo(px(f(z)), py(z)); g.setLineDash(dash); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); };
+    const text = (t, x, y, al, col = INK) => { g.font = `600 13px ${FONT}`; g.textAlign = al; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.strokeStyle = '#f6f9fbe6'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
+    for (const l of LIFTS) { const a = [px(l.b[0]), py(l.b[1])], b = [px(l.t[0]), py(l.t[1])]; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke(); for (const p of [a, b]) { g.fillStyle = INK; g.fillRect(p[0] - 2.5, p[1] - 2.5, 5, 5); } }
+    for (const l of TOWS) { const a = [px(l.b[0]), py(l.b[1])], b = [px(l.t[0]), py(l.t[1])]; for (const [w, c] of [[2.8, '#f6f9fb'], [1.1, INK]]) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); for (const p of [a, b]) { g.moveTo(p[0] - 2.4, p[1]); g.lineTo(p[0] + 2.4, p[1]); } g.strokeStyle = c; g.lineWidth = w; g.stroke(); } }   // T-bars
+    for (const w of [5.5, 3]) PISTES.forEach((f, i) => line(f, i ? 150 : TOP_Z - 40, 4120, w > 4 ? '#f6f9fb' : RUN[i], w));
+    { const x = px(DEN.x - 14), y = py(DEN.z); g.beginPath(); g.moveTo(x - 6, y + 4.5); g.lineTo(x - 6, y); g.arc(x, y, 6, Math.PI, 0); g.lineTo(x + 6, y + 4.5); g.closePath(); g.fillStyle = '#f6c414'; g.fill(); g.lineWidth = 1; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.moveTo(x - 3, y + 4.5); g.lineTo(x - 3, y + 1); g.arc(x, y + 1, 3, Math.PI, 0); g.lineTo(x + 3, y + 4.5); g.fillStyle = INK; g.fill(); }   // the sasquatch's cave
+    for (const p of PARKS) { const a = p.z0 - 60, b = p.z0 + p.len + 70, f = z => lane(p, z) + p.e * 14; line(f, a, b, '#f6f9fb', 6.5); line(f, a, b, PARK, 4); }
+    { const G = '#2f7d4a'; line(woods, WOODS.z0, WOODS.z1 - 30, '#f6f9fb', 5); line(woods, WOODS.z0, WOODS.z1 - 30, G, 2.6); const x = px(TURN.x), y = py(TURN.z); g.fillStyle = '#1f4f7a'; g.strokeStyle = '#f6f9fb'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x - 6, y - 5, 12, 9, 2); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x - 4, y - 3, 8, 3); text('Backwoods', 6, y - 13, 'left', '#22613a'); }   // the shuttle, and its own run
+    for (const p of POSTS) { const x = px(p.x), y = py(p.z); g.fillStyle = '#b3261e'; g.strokeStyle = '#f6f9fb'; g.lineWidth = 1.2; g.fillRect(x - 3.6, y - 3.6, 7.2, 7.2); g.strokeRect(x - 3.6, y - 3.6, 7.2, 7.2); g.fillStyle = '#fff'; g.fillRect(x - .8, y - 2.4, 1.6, 4.8); g.fillRect(x - 2.4, y - .8, 4.8, 1.6); }   // ski patrol
+    for (const f of GULLIES) line(f.c, f.z0 + 40, f.z1 - 40, INK, 1.6, [4, 3.5]);
+    for (const f of FACES) { const y = py(f.zb); g.strokeStyle = INK; g.lineWidth = 1.3; g.beginPath(); for (let k = -3; k <= 3; k++) { const x = px(f.x + k * f.w * .27); g.moveTo(x, y); g.lineTo(x, y + 8 - Math.abs(k)); } g.stroke(); }
+    { const s = GULLIES[0], f = FACES[0]; ['The', 'Slot'].forEach((t, n) => text(t, px(s.c(-400)) - 14, py(-440) - 7 + n * 13, 'right')); text('The Face', px(f.x) - 22, py(f.zb) + 17, 'left'); }
+    { const y = py(LINE); g.beginPath(); g.moveTo(4, y); g.lineTo(W - 4, y); g.setLineDash([5, 4]); g.strokeStyle = '#c8321f'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); text('↑ Heli only', W - 7, y + 11, 'right', '#a8271a'); for (const d of DROPS) { const u = clamp(px(d.x), 8, W - 8), v = py(d.z); g.beginPath(); g.arc(u, v, 4.4, 0, 7); g.fillStyle = '#f6f9fb'; g.fill(); g.strokeStyle = '#c8321f'; g.lineWidth = 2; g.stroke(); } }   // where the helicopter might leave you
+    for (const a of arches()) { const x = px(a.x), y = py(a.z), s = a.c.run ? -1 : 1, q = x + s * 8; g.lineWidth = 3.4; g.strokeStyle = '#f6f9fb'; g.strokeRect(q - 4, y - 3.5, 8, 7); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { g.fillStyle = a.end ? ((i + j) & 1 ? '#fff' : INK) : '#2f6b4a'; g.fillRect(q - 4 + i * 2, y - 3.5 + j * 2.33, 2, 2.33); } }   // race starts (green) and finishes (chequered)
+    for (const w of WILD) { const x = px(w.x), y = py(w.z); g.beginPath(); g.moveTo(x - 5, y + 3.5); g.lineTo(x + 5, y + 3.5); g.lineTo(x + 5, y - 5); g.closePath(); g.strokeStyle = '#f6f9fb'; g.lineWidth = 2.6; g.stroke(); g.fillStyle = PARK; g.fill(); }   // big jumps
+    const cafe = sites().find(s => s.kind === 'cafe'); g.fillStyle = '#6b3f1f'; g.fillRect(px(cafe.x) - 3, py(cafe.z) - 3, 6, 6); text('Café', px(cafe.x) + 7, py(cafe.z), 'left');
+    PARKS.forEach((p, i) => { const z = p.z0 + p.len / 2, x = px(lane(p, z) + p.e * 14), y = py(z); g.beginPath(); g.moveTo(x, y - 7.5); g.lineTo(x + 7.5, y); g.lineTo(x, y + 7.5); g.lineTo(x - 7.5, y); g.closePath(); g.fillStyle = PARK; g.fill(); g.strokeStyle = '#f6f9fb'; g.lineWidth = 1.8; g.stroke(); this.label(text, p, x, y); });
+    const at = (i, z) => px(PISTES[i](z)); text('Larch run', at(0, 1930) + 7, py(1930), at(0, 1930) > 150 ? 'right' : 'left', RUN[0]); text('Skyline', at(1, 1930) - 7, py(1930), at(1, 1930) < 45 ? 'left' : 'right', RUN[1]);
+  }
+  // Clear of the lines you ride, in one word because the diamond says it's a park
+  label(text, p, x, y) { const n = p.name.split(' ')[0], out = p.run ? -1 : 1; if (p.e === out) text(n, out > 0 ? Math.min(x + 12, W - 4 - 6.8 * n.length) : x - 12, y + (p.run ? 13 : 0), out > 0 ? 'left' : 'right', '#a83f0c'); else if (p.run) text(n, 7, y, 'left', '#a83f0c'); else text(n, x + 12 * (p.e > 0 ? 1 : -1), y, p.e > 0 ? 'left' : 'right', '#a83f0c'); }
+  // How much is shown: a stretch of the mountain around you, or all of it
+  size(full) { this.full = full; this.h = full ? H : 212; this.c.height = this.h * K; this.c.style.aspectRatio = `${W}/${this.h}`; this.c.style.height = full ? 'min(440px,64vh)' : 'min(212px,34vh)'; }
+  draw(player, crew, sleds = [], beast, heli, patrol, shuttle) {
+    const top = this.full ? 0 : clamp(py(player.z) - this.h * .40, 0, H - this.h);
+    const g = this.g, at = r => [clamp(px(r.x), 7, W - 7), clamp(py(r.z), 7, H - 7)]; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.base, 0, -top * K); g.setTransform(K, 0, 0, K, 0, -top * K);
+    for (const s of sleds) if (s.K.cat && player.sled !== s) { const [x, y] = at(s); for (const [w, c] of [[4.6, '#f6f9fb'], [1.8, '#8f1712']]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 6, y + 3.2); g.lineTo(x + 5, y + 3.2); g.moveTo(x - 5, y); g.lineTo(x + 4.5, y); g.lineTo(x + 3, y - 4.6); g.lineTo(x - .5, y - 4.6); g.lineTo(x - .5, y); g.moveTo(x + 7.6, y - 1.6); g.lineTo(x + 7.6, y + 4); g.stroke(); } }   // groomers
+    for (const s of sleds) if (!s.K.cat && player.sled !== s) { const [x, y] = at(s); for (const [w, c] of [[4.6, '#f6f9fb'], [2, '#12242f']]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 6, y + 3.4); g.lineTo(x + 4.5, y + 3.4); g.lineTo(x + 7, y + 1.4); g.moveTo(x - 5, y - .4); g.lineTo(x, y - .4); g.lineTo(x + 1.5, y - 4.6); g.lineTo(x + 5, y); g.lineTo(x - 5, y); g.stroke(); } }   // snowmobiles
+    if (this.home) { const [x, y] = at(this.home); for (const [w, c] of [[3.6, '#f6f9fb'], [0, '#8c2b22']]) { g.fillStyle = g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 6.4, y); g.lineTo(x, y - 6); g.lineTo(x + 6.4, y); g.lineTo(x + 4.4, y); g.lineTo(x + 4.4, y + 5); g.lineTo(x - 4.4, y + 5); g.lineTo(x - 4.4, y); g.closePath(); if (w) g.stroke(); g.fill(); } g.fillStyle = '#ffd27a'; g.fillRect(x - 1.3, y + .8, 2.6, 4.2); }   // your cabin
+    if (heli && heli.phase !== 'gone' && !player.lift?.heli) { const [x, y] = at(heli.now); g.fillStyle = '#f6f9fb'; g.beginPath(); g.arc(x, y, 6.6, 0, 7); g.fill(); g.fillStyle = '#c8321f'; g.beginPath(); g.arc(x, y, 5.2, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.lineCap = 'butt'; g.beginPath(); g.moveTo(x - 2, y - 2.9); g.lineTo(x - 2, y + 2.9); g.moveTo(x + 2, y - 2.9); g.lineTo(x + 2, y + 2.9); g.moveTo(x - 2, y); g.lineTo(x + 2, y); g.stroke(); }   // the helicopter
+    if (beast && !beast.dead) { const [x, y] = at(beast), foot = r => { g.beginPath(); g.ellipse(x, y + 1.5, 2.6 + r, 4.4 + r, 0, 0, 7); for (let i = 0; i < 4; i++) { const a = x - 3 + i * 2, b = y - 4.4 + Math.abs(i - 1) * .7; g.moveTo(a + 1.1 + r, b); g.arc(a, b, 1.1 + r, 0, 7); } g.fill(); }; g.fillStyle = '#f6f9fb'; foot(1.3); g.fillStyle = '#5a2f14'; foot(0); }   // sasquatch: a big bare foot
+    { const o = patrol?.on, t = patrol?.target(player); if (o?.k === 'find') { const [x, y] = at({ x: o.ax, z: o.az }); g.beginPath(); g.ellipse(x, y, 13, 6.5, 0, 0, 7); g.fillStyle = '#e8641e40'; g.fill(); g.strokeStyle = '#e8641e'; g.lineWidth = 1.8; g.stroke(); } else if (t) { const [x, y] = at(t); g.beginPath(); g.arc(x, y, 6, 0, 7); g.strokeStyle = '#f6f9fb'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#e8641e'; g.lineWidth = 2.2; g.stroke(); } }
+    crew.forEach((c, i) => { const [x, y] = at(c); g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fillStyle = '#' + this.crew[i].color.toString(16).padStart(6, '0'); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(); });
+    const [x, y] = at(player); g.translate(x, y); g.rotate(-player.heading); g.beginPath(); g.moveTo(0, 9.5); g.lineTo(6.8, -6.5); g.lineTo(0, -3); g.lineTo(-6.8, -6.5); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); g.fillStyle = '#ffc21f'; g.fill();
+  }
+}
