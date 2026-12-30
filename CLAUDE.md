@@ -6,7 +6,7 @@ A freeride snowboarding game for the browser, in plain JavaScript with Three.js.
 
 - `npm start`: play the source at http://localhost:8080
 - `npm test`: physics, collisions, resort and full runs. Look for `FAIL` lines as well as the exit code
-- `npm run build -- <version>`: make the itch.io zip
+- `npm run build`: make the itch.io zip, with the version from `package.json`
 - `npm run test:packaged -- <mode>`: play the built zip in a browser. Modes: `desk`, `phone`, `ios`, `iosold`, `home`, `homeapp`, `file`. Run two at most at once. Needs Playwright (see README)
 
 ## Design rules
@@ -37,5 +37,5 @@ A freeride snowboarding game for the browser, in plain JavaScript with Three.js.
 
 - After changing physics or terrain, run `npm test`. For anything visible, compare before and after pictures.
 - Browser tests without a graphics card are slow. That's not a fault in the game.
-- Ask before sending a version to itch.io: it goes live for everyone. Use `itch/push.sh <version>`, which patches the `html5` channel. Don't upload a zip by hand.
+- Ask before sending a version to itch.io: it goes live for everyone. Raise `version` in `package.json`, then the **Send to itch.io** workflow is run by hand from GitHub's Actions tab. It patches the `html5` channel. Don't upload a zip by hand.
 - This repository is public. Never commit keys or personal details.

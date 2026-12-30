@@ -49,10 +49,17 @@ Then open http://localhost:8080. This version loads three.js from the internet.
 ## Build the itch.io version
 
 ```sh
-npm run build -- 1.1.4
+npm run build
 ```
 
 This makes `itch/untracked-itch.zip`, which holds everything the game needs. The build uses the `zip` and `unzip` commands, so on Windows run it in WSL.
+
+## Send a version to itch.io
+
+1. Change `version` in `package.json` and push it to `main`.
+2. On GitHub, open **Actions**, **Send to itch.io**, **Run workflow**.
+
+It builds the game, runs the tests and then patches the live page. If a test fails, or that version is already live, nothing is sent. It needs an [itch.io API key](https://itch.io/user/settings/api-keys) saved as a repository secret called `BUTLER_API_KEY`.
 
 ## Tests
 
@@ -62,7 +69,7 @@ npm test
 
 These check the riding physics, collisions, the resort and full runs down the mountain.
 
-`npm run test:packaged -- desk` plays the built zip in a browser. It needs [Playwright](https://playwright.dev): `npm install --no-save playwright && npx playwright install chromium`. The other modes are `phone`, `ios`, `iosold`, `home`, `homeapp` and `file`.
+`npm run test:packaged -- desk` plays the built zip in a browser. It needs [Playwright](https://playwright.dev): `npm install --no-save playwright@1.63.0 && npx playwright install chromium`. The other modes are `phone`, `ios`, `iosold`, `home`, `homeapp` and `file`.
 
 ## What's where
 

@@ -1,6 +1,6 @@
 // Makes the itch.io game from ../src into dist/ and untracked-itch.zip. Every swap must match exactly, or it stops
 import { build } from 'esbuild'; import { createRequire } from 'module'; import { dirname } from 'path'; import { fileURLToPath } from 'url'; import fs from 'fs'; import { execFileSync as run } from 'child_process';
-const VER = process.argv[2]; if (!/^\d+\.\d+\.\d+$/.test(VER || '')) throw Error('give a version, like 1.1.1');
+const VER = process.argv[2] || JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; if (!/^\d+\.\d+\.\d+$/.test(VER || '')) throw Error('give a version, like 1.1.1');
 const here = dirname(fileURLToPath(import.meta.url)).replaceAll('\\', '/'), SRC = here + '/../src/', OUT = 'dist/', MODS = '../node_modules/'; process.chdir(here);
 const swap = (s, a, b, n = 1) => { const k = s.split(a).length - 1; if (k !== n) throw Error(`${k} not ${n}: ${a.slice(0, 70)}`); return s.replaceAll(a, b); };
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT + 'fonts', { recursive: true });
