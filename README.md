@@ -56,10 +56,11 @@ This makes `itch/untracked-itch.zip`, which holds everything the game needs. The
 
 ## Send a version to itch.io
 
-1. Change `version` in `package.json` and push it to `main`.
-2. On GitHub, open **Actions**, **Send to itch.io**, **Run workflow**.
+Raise `version` in `package.json` and push it to `main`. GitHub Actions builds the game, runs the tests and then patches the live page.
 
-It builds the game, runs the tests and then patches the live page. If a test fails, or that version is already live, nothing is sent. It needs an [itch.io API key](https://itch.io/user/settings/api-keys) saved as a repository secret called `BUTLER_API_KEY`.
+Every other push to `main` is built and tested too, but nothing is sent while the version is already live. If a test fails, nothing is sent. To run it by hand, open **Actions**, **Send to itch.io**, **Run workflow**.
+
+It needs an [itch.io API key](https://itch.io/user/settings/api-keys) saved as a repository secret called `BUTLER_API_KEY`.
 
 ## Tests
 

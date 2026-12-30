@@ -1,7 +1,10 @@
 name: Send to itch.io
 
-# Only ever run by hand: it goes live for everyone
+# Every push to main is built and tested. It goes live only when package.json has a version that itch.io doesn't
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 permissions:
@@ -76,7 +79,8 @@ jobs:
           live=$(butler/butler status "$GAME:html5")
           echo "$live"
           if grep -qF "| $VERSION " <<< "$live"; then
-            echo "::error::$VERSION is already on itch.io. Raise the version in package.json"
-            exit 1
+            echo "::notice::$VERSION is already on itch.io, so nothing was sent. Raise the version in package.json to send one"
+            exit 0
           fi
           butler/butler push --if-changed dist "$GAME:html5" --userversion "$VERSION"
+          echo "::notice::Sent $VERSION to itch.io"

@@ -37,5 +37,5 @@ A freeride snowboarding game for the browser, in plain JavaScript with Three.js.
 
 - After changing physics or terrain, run `npm test`. For anything visible, compare before and after pictures.
 - Browser tests without a graphics card are slow. That's not a fault in the game.
-- Ask before sending a version to itch.io: it goes live for everyone. Raise `version` in `package.json`, then the **Send to itch.io** workflow is run by hand from GitHub's Actions tab. It patches the `html5` channel. Don't upload a zip by hand.
+- Ask before sending a version to itch.io: it goes live for everyone. Pushing a new `version` in `package.json` to `main` sends it by itself, through `.github/workflows/itch.yml`, to the `html5` channel. So don't raise the version until the send is agreed; pushes without a new version are only tested. Don't upload a zip by hand.
 - This repository is public. Never commit keys or personal details.
