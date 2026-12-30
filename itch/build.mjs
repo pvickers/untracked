@@ -8,7 +8,7 @@ const NEED = 'Tilt needs the game open in Safari, not the Claude app, with Motio
 const plug = { name: 'own', setup(b) {
   b.onResolve({ filter: /^three$/ }, () => ({ path: createRequire(import.meta.url).resolve('three').replace('three.cjs', 'three.module.js') }));
   b.onLoad({ filter: /src[\\/]js[\\/].*\.js$/ }, a => { let s = fs.readFileSync(a.path, 'utf8');
-    if (/[\\/]main\.js$/.test(a.path)) s = swap(s, NEED, SAY, 2);
+    if (/[\\/]main\.js$/.test(a.path)) s = swap(swap(s, NEED, SAY, 2), "window.claude?.use?.('downloads')", 'null').replace(/ +\/\/ the Claude app[^\n]*/, '');
     if (/[\\/]tilt\.js$/.test(a.path)) s = swap(s, "window.claude?.use?.('permissions')", 'null');
     return { contents: s.replaceAll("'fall-line-", "'untracked-").replaceAll('fallLine', 'untracked') }; });
 } };

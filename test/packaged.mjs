@@ -23,6 +23,7 @@ if (mode === 'desk') {
   await f.click('#title [data-full]'); await pg.waitForTimeout(400); console.log('full', await st(), await f.textContent('#title [data-full]'));
   await f.click('#drop'); await draw(3); console.log('ride', await st()); await f.evaluate(() => document.exitFullscreen()); await pg.waitForTimeout(500); console.log('left full', await st());
   await f.click('#resume'); await draw(2); console.log('resumed', await st(), 'parent scrolled', await (async () => { await pg.keyboard.press('Space'); await pg.keyboard.press('ArrowDown'); return pg.evaluate(() => scrollY); })()); await shot('ride');
+  await pg.keyboard.press('k'); await draw(2); const [pic] = await Promise.all([pg.waitForEvent('download'), pg.keyboard.press('Enter')]); console.log('photo', pic.suggestedFilename()); await f.click('#photodone'); await f.click('#resume'); await draw(1); console.log('after photo', await st());
   await f.evaluate(() => { untracked.goals.money = 77; untracked.goals.store(); }); await pg.reload(); f = await find(); await ready(); console.log('money after reload', await f.evaluate(() => untracked.goals.money));
 } else if (mode === 'ios') {
   await f.tap('#title [data-tilt]'); await pg.waitForTimeout(1200); console.log('tilt', await f.evaluate(() => JSON.stringify({ live: untracked.tilt.live, asked: askedInTap, s: untracked.tilt.s, btn: document.querySelector('#title [data-tilt]').textContent, own: document.querySelector('#title [data-own]').hidden }))); await f.tap('#drop'); await pg.waitForTimeout(500);

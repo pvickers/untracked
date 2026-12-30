@@ -31,6 +31,7 @@ A freeride snowboarding game you play in your browser: carve groomed runs, float
 | E | Use lifts, the helicopter and machines |
 | F | Board off or on |
 | T | Trail map |
+| K | Take a photo: look around while everything holds still, then save the picture |
 | Esc or P | Pause |
 
 On a phone, use the touch controls or turn on **Tilt to ride**. It plays best on a computer with a graphics card.
