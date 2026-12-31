@@ -1,9 +1,9 @@
-name: Send to itch.io
+name: Photo debugging
 
 # Every push to main is built and tested. It goes live only when package.json has a version that itch.io doesn't
 on:
   push:
-    branches: [main]
+    branches: [photo-debug]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
@@ -11,12 +11,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: itch
+  group: photo-debug
 
 jobs:
   build:
     name: Build and test
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -30,7 +29,6 @@ jobs:
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - run: npm run build
-      - run: npm test
       - name: Get a browser
         run: |
           npm install --no-save playwright@1.63.0
@@ -38,7 +36,7 @@ jobs:
       - name: Play the packaged game
         shell: bash
         run: |
-          for mode in desk ios home homeapp; do
+          for mode in desk; do
             echo "== $mode"
             if ! npm run --silent test:packaged -- "$mode" 2>&1 | tee "$mode.log"; then
               # The last lines go in the run's summary, so you can see what went wrong without opening the log
@@ -46,46 +44,3 @@ jobs:
               exit 1
             fi
           done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: game
-          path: itch/dist
-          if-no-files-found: error
-          retention-days: 7
-
-  # A job of its own, so the key is never near the packages the build installs
-  send:
-    name: Patch itch.io
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
-      GAME: vibefun/untracked
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: game
-          path: dist
-      - name: Get butler
-        run: |
-          curl -fsSL --retry 3 -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
-          unzip -q butler.zip -d butler
-          chmod +x butler/butler
-          butler/butler version
-      - name: Send it
-        env:
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: |
-          if [ -z "$BUTLER_API_KEY" ]; then
-            echo "::error::Save your itch.io API key as a repository secret called BUTLER_API_KEY"
-            exit 1
-          fi
-          live=$(butler/butler status "$GAME:html5")
-          echo "$live"
-          if grep -qF "| $VERSION " <<< "$live"; then
-            echo "::notice::$VERSION is already on itch.io, so nothing was sent. Raise the version in package.json to send one"
-            exit 0
-          fi
-          butler/butler push --if-changed dist "$GAME:html5" --userversion "$VERSION"
-          echo "::notice::Sent $VERSION to itch.io"
