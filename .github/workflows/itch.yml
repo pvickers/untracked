@@ -36,10 +36,15 @@ jobs:
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Play the packaged game
+        shell: bash
         run: |
           for mode in desk ios home homeapp; do
             echo "== $mode"
-            npm run --silent test:packaged -- "$mode"
+            if ! npm run --silent test:packaged -- "$mode" 2>&1 | tee "$mode.log"; then
+              # The last lines go in the run's summary, so you can see what went wrong without opening the log
+              tail -n 25 "$mode.log" | cut -c1-300 | awk -v m="$mode" '{ gsub(/%/, "%25"); t = t "%0A" $0 } END { print "::error title=Playing the game (" m ") failed::" t }'
+              exit 1
+            fi
           done
       - uses: actions/upload-artifact@v7
         with:
