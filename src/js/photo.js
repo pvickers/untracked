@@ -1,7 +1,7 @@
 // Photo mode: the mountain holds still while you move the camera round the rider, and what you see can be kept as a picture
 import * as THREE from 'three';
 import { TOUCH } from './device.js';
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, dt) => 1 - Math.exp(-dt * r), LENS = 44, NEAR = 1.5, FAR = 32, MOST = TOUCH ? 3.6e6 : 8.3e6, WIDEST = 4096;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, dt) => 1 - Math.exp(-dt * r), LENS = 44, NEAR = 1.5, FAR = 32, MOST = TOUCH ? 3.6e6 : 8.3e6, SLOW = 2.1e6, WIDEST = 4096;
 export class Photo {
   // `open` pulls a wanted distance in to where nothing is in the way, and `floor` is the lowest the camera may sit at a spot
   constructor(canvas, open, floor) { Object.assign(this, { open, floor, on: false, yaw: 0, tilt: 0, far: 5, at: { yaw: 0, tilt: 0, far: 5 }, q: new THREE.Quaternion(), p: new THREE.Vector3(), t: 1, fov: LENS, pad: { x: 0, y: 0, z: 0 }, touches: new Map() });
@@ -24,6 +24,6 @@ export class Photo {
     if (s < 1) { cam.quaternion.slerp(this.q, 1 - s); cam.position.lerp(this.p, 1 - s); }
     const lens = cam.aspect < .9 ? 2 * Math.atan(Math.tan(LENS * Math.PI / 360) * Math.min(1.35, .9 / cam.aspect)) * 180 / Math.PI : LENS; cam.fov = this.fov + (lens - this.fov) * s; cam.updateProjectionMatrix();
   }
-  // How many pixels to draw for each one on screen, so the picture is sharp enough to keep
-  static dense(w, h, most) { return Math.min(Math.sqrt(MOST / (w * h)), WIDEST / Math.max(w, h), most / Math.max(w, h)); }
+  // How many pixels to draw for each one on screen, so the picture is sharp enough to keep. Without a graphics card a big one can take a minute
+  static dense(w, h, most, slow) { return Math.min(Math.sqrt((slow ? SLOW : MOST) / (w * h)), WIDEST / Math.max(w, h), most / Math.max(w, h)); }
 }
