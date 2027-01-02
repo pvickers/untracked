@@ -17,6 +17,8 @@ export const TUNE = {
   edgeFull: 1.16,    // rad after holding
   edgeTime: 1.3,     // s to get there
   rebound: 2.7,     // lift from releasing a loaded turn
+  // Landing in powder, where the snow gives way instead of stopping you dead. 4 m/s puts the board about 20 cm down, 8 about 35, 12 about 45
+  dig: { push: 22, thick: 2.4, rise: 1.1, plane: 2.3, drag: .45, mush: 2 },   // push and thick: how the snow stops you. rise and plane: how fast you float back up, standing and at speed. drag and mush: what being deep costs
 };
 const KEYS = Object.keys(SNOW.groom);
 const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
@@ -25,7 +27,7 @@ export { wrap };
 export function makeRider(x, z, world) {
   const s = world.sample(x, z, {});
   return { x, y: s.h, z, vx: 0, vy: 0, vz: .5, heading: 0, edge: 0, edgeRate: 0, hold: 0, load: 1, charge: 0, skid: 0, crouch: 0, pop: 0,
-    air: false, airTime: 0, alt: 0, fall: 0, safe: 0, spin: 0, speed: 0, brake: 0, tuck: 0, packed: 0, landed: 0, turnG: 0, snow: s, s: { ...SNOW.groom }, falls: 0 };
+    air: false, airTime: 0, alt: 0, fall: 0, safe: 0, spin: 0, speed: 0, brake: 0, tuck: 0, packed: 0, landed: 0, dig: 0, digV: 0, turnG: 0, snow: s, s: { ...SNOW.groom }, falls: 0 };
 }
 
 // How hard you spring: more for a longer hold. A park lip already throws you, more so the faster you hit it
@@ -90,6 +92,14 @@ function touch(r, onRail) {
   if (n || t || held) r.trick = { flips: n, dir: r.flip0, spin: t, sw: r.sw, grab: held };
 }
 
+// How far under the surface the board is after a landing (`dig`, m). r.y stays on the surface: the board is drawn this much lower (see main.js).
+// The snow packs as you go in, so it stops you harder the faster you're sinking. Then the board planes back up, sooner with speed
+function float(r, g, dt) {
+  if (!r.dig && !r.digV) return; const D = TUNE.dig, soft = g.powder * (1 - (g.rock || 0));
+  if (r.digV > 0) r.digV = Math.max(0, r.digV - (D.push + D.thick * r.digV * r.digV) / Math.max(.25, soft) * dt);
+  else { const up = r.air ? 6 : D.rise + D.plane * smooth(2, 11, r.speed) + 9 * (1 - smooth(0, .5, soft)) - .8 * (r.fall > 0 ? 1 : 0); r.digV += (-up * r.dig - r.digV) * Math.min(1, dt * 7); }
+  r.dig = Math.max(0, r.dig + r.digV * dt); if (r.dig < .002 && r.digV <= 0) r.dig = r.digV = 0;
+}
 // A twist sets the board across and keeps it there. Under way that's across where you were heading, and by the time you've stopped, across the slope.
 // The brake already throws the board most of the way round (see rider.js), so only the rest is turned here
 function swung(r, twist, g, rolling) {
@@ -116,6 +126,7 @@ export function step(r, input, world, dt) {
   const butter = presses(r, input, dt), idle = r.fall > 0 || butter, steer = idle ? 0 : clamp(input.steer || 0, -1, 1), brake = idle ? 0 : clamp(input.brake || 0, 0, 1), tuck = idle ? 0 : clamp(input.tuck || 0, 0, 1);
   const twist = idle ? 0 : input.twist || 0; if (r.brake < .08) r.cut = input.cut || 0; if (input.calm) { r.pop = 0; r.jumpWait = false; }
   r.brake += (brake - r.brake) * Math.min(1, dt * 9); r.tuck += (tuck - r.tuck) * Math.min(1, dt * 5);
+  float(r, g, dt); const deep = Math.min(1, r.dig / .45);
   r.landed = 0; r.hop = g.ramp > .2 ? .2 : Math.max(0, (r.hop || 0) - dt); r.safe = Math.max(0, r.safe - dt); if (!r.aloft) r.free = Math.max(0, (r.free || 0) - dt);
 
   const nl = 1 / Math.sqrt(1 + g.hx * g.hx + g.hz * g.hz), nx = -g.hx * nl, ny = nl, nz = -g.hz * nl;
@@ -148,6 +159,7 @@ export function step(r, input, world, dt) {
     const te = Math.tan(Math.min(e, 1.25)), rs = TUNE.sidecut * Math.cos(e), rb = av * av / (G * 1.2 * Math.max(te, 1e-3));
     let turn = sg * av / Math.sqrt(rs * rs + rb * rb) * rolling * (.35 + .65 * contact);
     turn += (steer * (1 - Math.abs(twist)) * 2.1 + swung(r, twist, g, rolling)) * (1 - rolling) + (r.swing?.more ? twist * .5 : 0) * rolling;   // pivot when nearly stopped
+    turn *= 1 - .45 * deep;   // buried, the board answers slowly
     r.heading = wrap(r.heading - turn * dt);
 
     sh = Math.sin(r.heading); ch = Math.cos(r.heading); fy = g.hx * sh + g.hz * ch; fl = 1 / Math.sqrt(1 + fy * fy); fx = sh * fl; fz = ch * fl; fy *= fl;
@@ -177,13 +189,15 @@ export function step(r, input, world, dt) {
     // Resistance
     const plane = g.powder * (1 - r.packed) * (1 - smooth(2, 8, av)) * .5 * (1 - .4 * (input.back || 0)); if (input.back) s.drag *= 1 - .12 * input.back * g.powder;   // powder drags until the board planes
     vf2 -= Math.sign(vf2) * Math.min(Math.abs(vf2), (s.glide * G * Math.max(.4, press) + plane + s.drag * (1 - .42 * r.tuck) * vf2 * vf2 + r.brake * 10.5 * (1 - .4 * (r.ice || 0)) * contact) * dt);
+    // Down in the snow you plough until the board floats up. Leaning back helps
+    if (r.dig > 0) vf2 -= Math.sign(vf2) * Math.min(Math.abs(vf2), r.dig * (TUNE.dig.mush + TUNE.dig.drag * Math.abs(vf2)) * (1 - .35 * (input.back || 0)) * dt);
     // Every bump you hit costs a little speed; the harder you hit it, the more
     vf2 -= Math.min(Math.max(0, vf2), rough * smooth(2, 6, av) * av * Math.max(0, .045 + .09 * r.jit + .17 * (g.chop || 0)) * dt); r.heading = wrap(r.heading + .25 * r.jit2 * dt);
     if (butter) vf2 *= 1 - .10 * dt; else if (input.tuck && av < 3.5) vf2 += 3 * dt; else if (av < 3 && r.brake < .1 && Math.abs(fy) < .2 + .35 * (g.chop || 0)) vf2 += (1.8 + 4.5 * (g.chop || 0)) * dt;                         // skate along the flats
     let keepL = vl2 * (butter ? 1 - .10 * dt : 1); if (r.brake > .3) keepL *= Math.exp(-5 * dt);
 
     // Jump: hold to crouch, let go to spring
-    if (input.jump && !r.jumpWait) r.pop = Math.min(1, r.pop + dt / .32); else if (r.pop > 0) { if (input.snap) r.pop = input.snap; lift += spring(r, g.kick > .35); r.pop = 0; r.free = .3; } r.lip = g.kick > .35 ? .2 : Math.max(0, (r.lip || 0) - dt);
+    if (input.jump && !r.jumpWait) r.pop = Math.min(1, r.pop + dt / .32); else if (r.pop > 0) { if (input.snap) r.pop = input.snap; lift += spring(r, g.kick > .35) * (1 - .5 * deep); r.pop = 0; r.free = .3; } r.lip = g.kick > .35 ? .2 : Math.max(0, (r.lip || 0) - dt);
     const vn2 = vn + lift;
     r.vx = fx * vf2 + rx * keepL + nx * vn2; r.vy = fy * vf2 + ry * keepL + ny * vn2; r.vz = fz * vf2 + rz * keepL + nz * vn2;
 
@@ -223,8 +237,9 @@ export function step(r, input, world, dt) {
       r.vx -= ax * vn; r.vy -= l * vn; r.vz -= az * vn;
       const hit = -vn;
       // Legs soak up the first two metres or so. Past that a heavy landing costs you speed, more the nearer it is to a fall
+      const soft = q.powder * (1 - .8 * r.packed) * (1 - (q.rock || 0)); if (hit > 1.6 && soft > .1) r.digV = Math.max(r.digV, (hit - .8) * soft);
       if (hit > 6.5 && r.airTime > .3 && !r.fall) { const k = 1 - .20 * smooth(6.5, s.land, hit); r.vx *= k; r.vy *= k; r.vz *= k; }
-      if (hit > 1.6) { r.landed = hit; r.crouch = Math.min(1, r.crouch + hit * .12);
+      if (hit > 1.6) { r.landed = hit; r.crouch = Math.min(1, r.crouch + hit * (.12 - .08 * soft));
         const off = Math.abs(wrap(Math.atan2(r.vx, r.vz) - r.heading));
         if (!r.safe && !r.fall && (hit > s.land || (r.air && off > 1.35 && sp > 8 && !(r.flat && r.airTime < .3)))) crash(r, hit > s.land ? (r.speed > 17 || rock > .5 ? 'cart' : 'over') : wrap(Math.atan2(r.vx, r.vz) - r.heading) > 0 ? 'over' : 'slam'); }
     }
@@ -283,7 +298,7 @@ function lipAir(r, dt) {
   const v = p.v * q.e, lat = (r.vx * p.c - r.vz * p.n) * q.e, want = clamp((PIPE.lip - 1.5 - v) / Math.max(.35, r.left || .6), -2.6, .6), d = clamp(want - lat, -26 * dt, 8 * dt); r.vx += d * p.c * q.e; r.vz -= d * p.n * q.e; if (d < 0 && lat > 0 && q.t < .35) r.vy -= d * .45;
 }
 function slide(r, input, dt) {
-  const q = r.rail, R = q.R, steer = clamp(input.steer || 0, -1, 1); r.landed = 0;
+  const q = r.rail, R = q.R, steer = clamp(input.steer || 0, -1, 1); r.landed = r.dig = r.digV = 0;
   const A = railAt(R, q.s), Al = Math.hypot(1, A.gs, A.gy); q.v += (-G * A.gy / Al - .5 - .0025 * q.v * q.v) * dt; q.s += q.v / Al * dt; if (R.wide) q.o = clamp(q.o - steer * 1.6 * dt, -R.half + .15, R.half - .15); else q.o *= Math.exp(-10 * dt); q.h *= Math.exp(-13 * dt); q.turn += (steer * 1.2 - q.turn) * Math.min(1, dt * 7);
   const P = railAt(R, q.s), l = Math.hypot(1, P.gs, P.gy); r.x = P.x + R.c * q.o; r.y = P.y + q.h; r.z = P.z - R.n * q.o;
   q.tx = (R.n + R.c * P.gs) / l; q.ty = P.gy / l; q.tz = (R.c - R.n * P.gs) / l;

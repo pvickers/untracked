@@ -16,6 +16,8 @@ export class Spray {
   from(r, dt, share = 1) {
     const g = r.snow, sp = r.speed; if (r.landed > 2.2) this.burst(r, Math.min(90, r.landed * 9) * share);
     if (r.fall > 0 && sp > 1.5 && !r.air) this.burst(r, 90 * dt * share);
+    // Going down into powder throws a collar of snow up round the board, and ploughing out of it pushes a wave over the nose
+    if (r.dig > .04 && !r.air) { const R = Math.random, dn = Math.max(0, r.digV), s = Math.sin(r.heading), c = Math.cos(r.heading); r.plume = (r.plume || 0) + dt * share * (420 * Math.min(6, dn) + 620 * r.dig * Math.min(1, sp / 8)); while (r.plume > 1) { r.plume--; const wave = R() > dn / 3, l = wave ? .3 + R() * .5 : (R() - .5) * 1.5, e = (R() < .5 ? -1 : 1) * (.1 + R() * .25), o = Math.sign(e) * (.5 + R() * 1.6 + dn * .25); this.puff(r.x + s * l + c * e, r.y + .02, r.z + c * l - s * e, r.vx * (wave ? .8 : .55) + c * o, r.vy * .5 + 1.2 + R() * (2.6 + dn * .6), r.vz * (wave ? .8 : .55) - s * o, .22 + R() * .50, .5 + R() * .9, .34 + .34 * R()); } }
     if (r.air || sp < 2 || r.snow.wall > .5) return;
     const e = Math.abs(r.edge), bite = clamp((r.load - .9) * e, 0, 1.6), sk = Math.max(r.skid, r.brake * clamp(sp / 8, 0, 1));
     r.emit = (r.emit || 0) + dt * share * (1 - .9 * (g.rock || 0)) * Math.min(sp, 24) * (g.powder * (5 + 34 * bite + 24 * sk + 10 * e) + (1 - g.powder) * (20 * bite + 34 * sk));
@@ -134,7 +136,7 @@ export class Tracks {
     if (r.lift?.phase === 'chair' || r.lift?.phase === 'seat') { this.t[i].lx = 1e9; return; }
     if (r.walk || r.sled?.K.cat) { if (r.walk && (r.foot || 0) !== r.footed) { r.footed = r.foot || 0; if (!r.deck && !r.air) { const e = r.lead ? 1 : -1, n = Math.sin(r.heading), c = Math.cos(r.heading), f = r.speed * .16; this.print(r.x + c * e * .10 + n * f, r.z - n * e * .10 + c * f, r.heading - e * .08, r.snow.powder); } } this.t[i].lx = 1e9; return; }
     const t = this.t[i], d = Math.hypot(r.x - t.lx, r.z - t.lz); if (d < .32) return; const cut = d > 4, k = t.n % PTS; if (cut && t.n) this.fade(t, (k + PTS - 1) % PTS); t.lx = r.x; t.lz = r.z;
-    const pw = r.snow.powder, e = Math.abs(r.edge), sg = Math.sign(r.edge), sk = Math.max(r.skid * .8, r.brake), bite = clamp(e * 1.25, 0, 1), slide = clamp(sk * 1.15, 0, 1), wide = (.14 - .04 * bite * (1 - slide)) * (1 - pw) + (.16 + .06 * bite) * pw + slide * .46; t.w += (wide - t.w) * .4; t.k = (t.k || 0) + (slide - (t.k || 0)) * .4; t.s += cut ? 0 : d;
+    const pw = r.snow.powder, e = Math.abs(r.edge), sg = Math.sign(r.edge), sk = Math.max(r.skid * .8, r.brake), bite = clamp(e * 1.25, 0, 1), slide = clamp(sk * 1.15, 0, 1), wide = (.14 - .04 * bite * (1 - slide)) * (1 - pw) + (.16 + .06 * bite) * pw + slide * .46 + .34 * (r.dig || 0) * pw; t.w += (wide - t.w) * .4; t.k = (t.k || 0) + (slide - (t.k || 0)) * .4; t.s += cut ? 0 : d;
     const vx = r.vx, vz = r.vz, l = Math.hypot(vx, vz) || 1, sx = -vz / l, sz = vx / l, ox = r.x + sx * sg * .11 * Math.sin(e), oz = r.z + sz * sg * .11 * Math.sin(e);
     if (r.sled) t.k = 0; const half = r.sled ? .68 : t.w + .10 + .42 * pw + .25 * t.k;   // room at the sides for what gets thrown out
     const on = r.air || r.alt > .12 || cut || r.snow.wall > 0 ? 0 : clamp(.5 + .3 * r.load * Math.min(1, e + .3) + pw * .4, 0, 1) * (1 - (r.snow.rock || 0));

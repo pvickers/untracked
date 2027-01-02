@@ -20,4 +20,8 @@ ok(W.groom.l.hold>.15,'too much edge at speed skids'); ok(Object.values(W).every
 {const l=run(W.groom,2,t=>({jump:t<.5}),12);ok(Math.max(...l.map(r=>r.alt))>.6,'jump height '+Math.max(...l.map(r=>r.alt)).toFixed(2));}
 {const l=run(W.groom,14,()=>({steer:1}),12);ok(l.every(r=>isFinite(r.x)&&r.speed<45),'full circle stays finite, end km/h '+(l.at(-1).speed*3.6).toFixed(0));}
 {const a=run(W.groom,2,t=>({steer:t<1?1:-1}),18);ok(true,'one hard switch: rebound alt '+Math.max(...a.map(r=>r.alt)).toFixed(2));}
+// Landing: powder lets the board sink and float back up, harder landings go deeper, and hard snow doesn't give
+{const drop=(snow,h,packed=0)=>{const r=makeRider(0,10,W[snow]);r.vz=15;r.vy=-4.5;r.y+=h;let deep=0,step1=0,was=0,up=0,hit=0,v=0;for(let i=0;i<480;i++){r.packed=packed;step(r,{},W[snow],1/120);if(r.landed&&!hit){hit=i;v=r.speed;}deep=Math.max(deep,r.dig);step1=Math.max(step1,Math.abs(r.dig-was));was=r.dig;if(hit&&!up&&i>hit+6&&r.dig<.05)up=(i-hit)/120;if(hit&&i===hit+120)v=r.speed/v;}return{deep,step1,up,v,falls:r.falls,end:r.dig};};
+ const a=drop('powder',1),b=drop('powder',3),c=drop('powder',6),g=drop('groom',3),t=drop('powder',3,1); ok(b.deep>.25&&b.deep<.45&&a.deep<b.deep&&b.deep<c.deep,'powder landing sinks the board: 1 m '+a.deep.toFixed(2)+', 3 m '+b.deep.toFixed(2)+', 6 m '+c.deep.toFixed(2)); ok(g.deep===0,'no sinking on groomed snow'); ok(t.deep<b.deep*.5,'less in someone else\'s track '+t.deep.toFixed(2));
+ ok(b.up>.35&&b.up<1.2&&!b.end&&!c.falls,'floats back up in '+b.up.toFixed(2)+' s'); ok(c.step1<.1,'no jump in depth between steps '+c.step1.toFixed(3)); ok(b.v>.75,'keeps its speed through it '+b.v.toFixed(2)); }
 process.exit(bad?1:0);
