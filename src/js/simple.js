@@ -1,6 +1,10 @@
 // Simple ride: the mountain on a balance board, with no keys between the start gate and the valley. This keeps the run's numbers and notices when you can't get going
 import { TOP_Z, END_Z } from './mountain.js';
 
+// Fast wax, for you and the crew: about 15% quicker down the mountain, from the snow holding you back less. Nothing pushes you. It stops short of stacking up on a board that's already fast
+export const WAX = .8, SLICK = .7;
+export const wax = ride => ({ ...ride, drag: Math.max(SLICK, (ride?.drag ?? 1) * WAX), glide: Math.max(SLICK, (ride?.glide ?? 1) * WAX) });
+
 export class Tally {
   constructor() { this.start(); }
   start() { this.time = this.carves = this.jump = this.top = this.falls = 0; this.streak = this.linked = 0; this.from = null; this.fell = 0; }

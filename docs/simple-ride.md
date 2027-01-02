@@ -4,9 +4,10 @@ A way to play the whole mountain on a balance board without touching a key betwe
 
 ## Agreed
 
-- **Same game, not a second one.** Same snow, physics, speeds and crew. It's offered when a balance board is connected, and the full game is one click away.
+- **Same game, not a second one.** Same snow, physics and crew. It's offered when a balance board is connected, and the full game is one click away.
 - **Title:** light, weather, music, board set-up and Drop in.
 - **Riding:** carve, skid, stop, tuck, jump, spin, rails, and a crew dare accepted by rocking front, back, front. No prompt asks for a key. Lifts, buildings and machines are scenery.
+- **A little faster:** you and the crew get fast wax (`wax` in `src/js/simple.js`), about 15% quicker top to valley. It lowers the snow and air's drag and nothing else, so turning and grip feel the same. The full game is unchanged.
 - **On screen:** speed, the map and short hints. No money.
 - **At the bottom:** time, best carve streak, longest jump, top speed and falls, then Ride again.
 - **Your own progress is never touched.** Nothing done in a simple ride earns, spends or saves.

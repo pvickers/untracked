@@ -39,7 +39,7 @@ import { Photo } from './photo.js';
 import { Tilt } from './tilt.js';
 import { Board, Setup, mix, sound as soundSetup } from './board.js';
 import { BoardPad, isBoard } from './boardpad.js';
-import { Tally, Stuck } from './simple.js';
+import { Tally, Stuck, wax } from './simple.js';
 import { Patrol } from './patrol.js';
 import { woods, onWoods, woodsDist, WOODS, GATE } from './backwoods.js';
 import { Goals, GROUPS, GOALS, time as clock } from './goals.js';
@@ -80,7 +80,7 @@ function fillShop(focus) {
       const show = () => { if (trying !== i.id) { trying = i.id; wear(i.id); } }; li.onpointerenter = show; li.addEventListener('focusin', show); b.onclick = () => { const r = wardrobe.take(i.id); if (!r) { $('shopnote').textContent = `You're ${cash(short)} short for the ${i.name}. Goals earn money.`; return; } $('shopnote').textContent = r === 'bought' ? `${i.name} is yours.` : `${i.name} on.`; if (r === 'bought' && !muted) sound?.chime?.(); applyBoard(); fillShop(i.id); }; li.append(sw, a, b); u.append(li); } s.append(h, u); s.onpointerleave = () => { trying = null; wear(); }; return s; }));
   if (focus) $('shoplist').querySelector(`[data-item="${focus}"]`)?.focus({ preventScroll: true });
 }
-function applyBoard() { home?.hang(wardrobe.owned, wardrobe.on.board); ride = wardrobe.look().board.ride; if (player) player.ride = ride; trying = null; wear(); }
+function applyBoard() { home?.hang(wardrobe.owned, wardrobe.on.board); ride = wardrobe.look().board.ride; if (player) player.ride = simple ? wax(ride) : ride; trying = null; wear(); }
 function openShop() { if (simple || abed || shopFrom) return; if (listFrom) { const m = listFrom; closeGoals(); if (m === 'ride' && mode === 'ride') { shopFrom = 'ride'; show('pause'); } } shopFrom ??= mode; if (mode === 'ride') show('pause'); spin = 0; $('shopnote').textContent = (thumbs.on ? 'Tap something to try it on.' : 'Point at something to try it on.'); fillShop(); $('shop').hidden = false; $('shop').scrollTop = 0; $('shopclose').focus({ preventScroll: true }); document.body.dataset.shop = ''; }
 function closeShop() { if (!shopFrom) return; const m = shopFrom; shopFrom = null; $('shop').hidden = true; delete document.body.dataset.shop; cam.clearViewOffset(); applyBoard(); if (m === 'ride') show('ride'); else { if (mode === 'pause') camera(.001, player); document.querySelector(`#${m} [data-shop]`)?.focus({ preventScroll: true }); } }
 function shopView(dt, p) {
@@ -209,7 +209,7 @@ function raced(e) {
   else if (e === 'called off') { sledText = 'Race called off'; sledMsg = 3; }
   else if (e) { const who = CREW[e.first - 1]?.name; resultText = e.place ? `${who} won, ${e.gap.toFixed(1)} s ahead of you. Q races it again.` : `You beat all three${e.best ? ', and it’s your best time' : ''}. Q races it again, for ${cash(races.prize(e.c))}: they’ll try harder.`; resultT = 9; }
 }
-function reset() { rise(); races.off(crew || []); races.lastT = 0; player = makeRider(0, TOP_Z, world); player.ride = ride; player.vz = 0; crew = makeCrew(world); for (const c of crew) { c.vz = 0; c.heading = c.crew.goofy ? -.9 : .9; } riders = [player, ...crew]; for (const r of riders) r.prev = { x: r.x, y: r.y, z: r.z }; tracks.reset(); slides.heal(); slides.quiet = Math.max(slides.quiet, 45); slides.news = null; sleds.reset(); beast.reset(); wild.reset(); heli.reset(); dares.reset(crew); shuttle.reset(); patrol.reset(); tally.start(); stuck.t = 0; needling = above = false; goals.start(); sledMsg = 0; runTime = turnedT = 0; camS.set = false; camS.off = { x: 0, y: 0, z: 0 }; camS.sy = undefined; walked = 99; follow = -1; hint = 0; }
+function reset() { rise(); races.off(crew || []); races.lastT = 0; player = makeRider(0, TOP_Z, world); player.ride = simple ? wax(ride) : ride; player.vz = 0; crew = makeCrew(world); for (const c of crew) { if (simple) c.ride = wax(c.ride); c.vz = 0; c.heading = c.crew.goofy ? -.9 : .9; } riders = [player, ...crew]; for (const r of riders) r.prev = { x: r.x, y: r.y, z: r.z }; tracks.reset(); slides.heal(); slides.quiet = Math.max(slides.quiet, 45); slides.news = null; sleds.reset(); beast.reset(); wild.reset(); heli.reset(); dares.reset(crew); shuttle.reset(); patrol.reset(); tally.start(); stuck.t = 0; needling = above = false; goals.start(); sledMsg = 0; runTime = turnedT = 0; camS.set = false; camS.off = { x: 0, y: 0, z: 0 }; camS.sy = undefined; walked = 99; follow = -1; hint = 0; }
 let awake = null; const stayAwake = v => { if (v && !awake) navigator.wakeLock?.request?.('screen').then(l => { awake = l; l.onrelease = () => { awake = null; }; }).catch(() => {}); else if (!v) awake?.release?.().catch(() => {}); };   // leaning a phone doesn't count as using it
 function show(m) { stayAwake(m === 'ride' && (tilt.on || board.on)); if (m !== 'ride') { rise(); closeBar(); closeHome(); } mode = m; if (m !== 'pause') closePhoto(); document.body.dataset.mode = m; $('title').hidden = m !== 'title'; $('pause').hidden = m !== 'pause'; $('end').hidden = m !== 'end'; $('hud').hidden = m !== 'ride'; for (const k in keys) keys[k] = false; const f = { title: 'drop', pause: 'resume', end: 'again' }[m]; if (f) $(f).focus({ preventScroll: true }); else canvas.focus(); }
 function wake() { if (!sound) { try { sound = new Sound(); } catch {} } sound?.c?.resume?.(); }
