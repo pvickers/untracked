@@ -11,7 +11,7 @@
 import { Deck } from './deck.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), dot = (a, b) => a[0] * b[0] + a[1] * b[1], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l]; };
 // Feet move less than hands, and slower. Starting points: nobody has ridden these on a real board yet
-export const FEET = { rest: 3, full: 25, front: 4, still: 1.5, tuck: 11, dip: 7, snap: 50, sharp: 170 };
+export const FEET = { rest: 3, full: 25, front: 4, still: 1.5, tuck: 11, smear: true, dip: 7, snap: 50, sharp: 170 };
 const ENDS = 12, EASY = .9;   // degrees front and back; and how much of your furthest lean counts as all the way
 const STILL = 1.2, HELD = .7, STEPS = ['still', 'right', 'left', 'front', 'back'];
 
@@ -76,14 +76,14 @@ export class Board {
   // What the rider should do, or null if there's no board to ask. It takes hold gently, and lets go gently when it's lost
   read(r, dt, asked) {
     if (!this.on || !this.setup) return null; const now = this.now(); if (now - this.last > 300) { this.ease = 0; this.s = this.out = null; } this.last = now;
-    if (!this.live) { this.s = null; this.ease = Math.max(0, this.ease - dt / .4); const o = this.out; if (!o || !this.ease) { this.out = null; return null; } const k = this.ease; return { ...o, steer: o.steer * k, tuck: o.tuck * k, brake: o.brake * k, twist: o.twist * k, back: 0, tip: 0, jump: false, nod: false, calm: true, snap: undefined }; }
+    if (!this.live) { this.s = null; this.ease = Math.max(0, this.ease - dt / .4); const o = this.out; if (!o || !this.ease) { this.out = null; return null; } const k = this.ease; return { ...o, steer: o.steer * k, tuck: o.tuck * k, brake: o.brake * k, twist: o.twist * k, smear: (o.smear || 0) * k, back: 0, tip: 0, jump: false, nod: false, calm: true, snap: undefined }; }
     const p = this.place(this.raw); if (!this.s) { this.s = p; this.deck.reset(); this.deck.ready = false; this.ease = 0; }   // level front and back first, before that counts
     else { const k = 1 - Math.exp(-dt / (this.source.smooth ?? .045)); for (const n of ['lean', 'tip', 'turn']) this.s[n] += (p[n] - this.s[n]) * k; }   // takes the shiver out, and the steps between slow readings
-    this.ease = Math.min(1, this.ease + dt / .5); const d = this.deck.read(this.s, r, dt, asked); return this.out = { ...d, steer: d.steer * this.ease };
+    this.ease = Math.min(1, this.ease + dt / .5); const d = this.deck.read(this.s, r, dt, asked); return this.out = { ...d, steer: d.steer * this.ease, smear: (d.smear || 0) * this.ease };
   }
 }
 // Keys, a gamepad or a thumb over the board: whatever you press wins, and the rest stays with your feet
 export function mix(i, d) {
   const o = { ...i, ...d, run: i.run, look: i.look, grab: i.grab, jump: i.jump || d.jump, tuck: i.brake ? i.tuck : Math.max(i.tuck, d.tuck), flip: i.flip || d.flip, tip: i.tip || d.tip, brake: Math.max(i.brake, d.brake) };
-  if (d.brake < .05) o.cut = 0; if (i.steer) Object.assign(o, { steer: i.steer, direct: false, twist: 0, cut: 0 }); if (i.jump) { delete o.snap; o.calm = false; } return o;
+  if (d.brake < .05) o.cut = 0; if (i.steer) Object.assign(o, { steer: i.steer, direct: false, twist: 0, cut: 0, smear: 0 }); if (i.jump) { delete o.snap; o.calm = false; } return o;
 }

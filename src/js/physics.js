@@ -17,6 +17,7 @@ export const TUNE = {
   edgeFull: 1.16,    // rad after holding
   edgeTime: 1.3,     // s to get there
   rebound: 2.7,     // lift from releasing a loaded turn
+  smear: { slip: .62, swing: 3.2, most: 1.5, grip: .3, scrub: 1.6 },   // a skidded turn: how far the nose leads (rad), how quickly and at most how fast it gets there (rad/s), and what that costs in grip and speed
   // Landing in powder, where the snow gives way instead of stopping you dead. 4 m/s puts the board about 20 cm down, 8 about 35, 12 about 45
   dig: { push: 22, thick: 2.4, rise: 1.1, plane: 2.3, drag: .45, mush: 2 },   // push and thick: how the snow stops you. rise and plane: how fast you float back up, standing and at speed. drag and mush: what being deep costs
 };
@@ -125,6 +126,7 @@ export function step(r, input, world, dt) {
   if (rock > 0) { s.grip += (.5 - s.grip) * rock; s.bite += (4 - s.bite) * rock; s.glide += .48 * rock; s.keep *= 1 - .6 * rock; s.land += (6.5 - s.land) * rock; }
   const butter = presses(r, input, dt), idle = r.fall > 0 || butter, steer = idle ? 0 : clamp(input.steer || 0, -1, 1), brake = idle ? 0 : clamp(input.brake || 0, 0, 1), tuck = idle ? 0 : clamp(input.tuck || 0, 0, 1);
   const twist = idle ? 0 : input.twist || 0; if (r.brake < .08) r.cut = input.cut || 0; if (input.calm) { r.pop = 0; r.jumpWait = false; }
+  { const to = idle ? 0 : input.smear || 0; if (to || r.smear) { r.smear = (r.smear || 0) + (to - (r.smear || 0)) * Math.min(1, dt * 6); if (!to && Math.abs(r.smear) < .004) r.smear = 0; } } const sm = Math.abs(r.smear || 0);
   r.brake += (brake - r.brake) * Math.min(1, dt * 9); r.tuck += (tuck - r.tuck) * Math.min(1, dt * 5);
   float(r, g, dt); const deep = Math.min(1, r.dig / .45);
   r.landed = 0; r.hop = g.ramp > .2 ? .2 : Math.max(0, (r.hop || 0) - dt); r.safe = Math.max(0, r.safe - dt); if (!r.aloft) r.free = Math.max(0, (r.free || 0) - dt);
@@ -159,6 +161,10 @@ export function step(r, input, world, dt) {
     const te = Math.tan(Math.min(e, 1.25)), rs = TUNE.sidecut * Math.cos(e), rb = av * av / (G * 1.2 * Math.max(te, 1e-3));
     let turn = sg * av / Math.sqrt(rs * rs + rb * rb) * rolling * (.35 + .65 * contact);
     turn += (steer * (1 - Math.abs(twist)) * 2.1 + swung(r, twist, g, rolling)) * (1 - rolling) + (r.swing?.more ? twist * .5 : 0) * rolling;   // pivot when nearly stopped
+    // Leaned and twisted together, the nose swings inside the way you're travelling, and the board skids round
+    // Twisted back, the nose waits for the board to come round to it, and the edge bites again
+    if (sm) r.smeared = { way: Math.sign(r.smear), t: 1 }; else if (r.smeared && (r.smeared.t -= dt / 1.2) <= 0) r.smeared = null;
+    if (r.smeared) { const { way, t } = r.smeared, lead = -way * wrap(r.heading - Math.atan2(r.vx, r.vz)); if (turn * way > 0) turn *= 1 - .85 * t * smooth(.06, .3, lead - TUNE.smear.slip * sm); if (sm) turn += way * clamp((TUNE.smear.slip * sm - lead) * TUNE.smear.swing, 0, TUNE.smear.most) * rolling; }
     turn *= 1 - .45 * deep;   // buried, the board answers slowly
     r.heading = wrap(r.heading - turn * dt);
 
@@ -167,7 +173,7 @@ export function step(r, input, world, dt) {
     vf = r.vx * fx + r.vy * fy + r.vz * fz; const vl = r.vx * rx + r.vy * ry + r.vz * rz, vn = r.vx * nx + r.vy * ny + r.vz * nz;
 
     // Edge grip bends sideways motion into forward motion, up to what the snow can take
-    const grip = G * contact * (.3 + (s.grip - .3) * Math.min(1, Math.sin(Math.max(e, .02)) * 1.25)) * (1 - .5 * r.brake) * (1 - .22 * Math.abs(r.jit)) * (1 - .94 * r.loose);
+    const grip = G * contact * (.3 + (s.grip - .3) * Math.min(1, Math.sin(Math.max(e, .02)) * 1.25)) * (1 - .5 * r.brake) * (1 - .22 * Math.abs(r.jit)) * (1 - .94 * r.loose) * (1 - TUNE.smear.grip * sm);
     const need = Math.abs(vl) * (1 - Math.exp(-s.bite * dt)), can = grip * dt, used = Math.min(need, can), over = need > can;
     const vl2 = vl - Math.sign(vl) * used;
     const slip = Math.abs(vl2) / Math.max(4, sp);
@@ -188,7 +194,7 @@ export function step(r, input, world, dt) {
 
     // Resistance
     const plane = g.powder * (1 - r.packed) * (1 - smooth(2, 8, av)) * .5 * (1 - .4 * (input.back || 0)); if (input.back) s.drag *= 1 - .12 * input.back * g.powder;   // powder drags until the board planes
-    vf2 -= Math.sign(vf2) * Math.min(Math.abs(vf2), (s.glide * G * Math.max(.4, press) + plane + s.drag * (1 - .42 * r.tuck) * vf2 * vf2 + r.brake * 10.5 * (1 - .4 * (r.ice || 0)) * contact) * dt);
+    vf2 -= Math.sign(vf2) * Math.min(Math.abs(vf2), (s.glide * G * Math.max(.4, press) + plane + s.drag * (1 - .42 * r.tuck) * vf2 * vf2 + r.brake * 10.5 * (1 - .4 * (r.ice || 0)) * contact + TUNE.smear.scrub * sm * rolling * contact) * dt);
     // Down in the snow you plough until the board floats up. Leaning back helps
     if (r.dig > 0) vf2 -= Math.sign(vf2) * Math.min(Math.abs(vf2), r.dig * (TUNE.dig.mush + TUNE.dig.drag * Math.abs(vf2)) * (1 - .35 * (input.back || 0)) * dt);
     // Every bump you hit costs a little speed; the harder you hit it, the more
