@@ -8,7 +8,7 @@
   "scripts": {
     "start": "esbuild --servedir=src --serve=8080",
     "build": "node itch/build.mjs",
-    "test": "node test/physics.mjs && node test/board.mjs && node test/hit.mjs && node test/resort.mjs && node test/run.mjs",
+    "test": "node test/physics.mjs && node test/board.mjs && node test/simple.mjs && node test/hit.mjs && node test/resort.mjs && node test/run.mjs",
     "test:packaged": "node test/packaged.mjs"
   },
   "dependencies": {

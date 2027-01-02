@@ -34,7 +34,7 @@ A freeride snowboarding game you play in your browser: carve groomed runs, float
 | K | Take a photo: look around while everything holds still, then save the picture |
 | Esc or P | Pause |
 
-With a balance board that connects as a Bluetooth gamepad (so far only one home-made ESP32 controller is recognised), lean it right over once the game has loaded and a **Balance board** button appears.
+With a balance board that connects as a Bluetooth gamepad (so far only one home-made ESP32 controller is recognised), lean it right over once the game has loaded and a **Balance board** button appears. **Simple ride** appears with it: top to valley with no keys, and without touching your money or goals.
 
 On a phone, use the touch controls or turn on **Tilt to ride**. It plays best on a computer with a graphics card.
 
