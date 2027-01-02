@@ -5,7 +5,7 @@ A freeride snowboarding game for the browser, in plain JavaScript with Three.js.
 ## Commands
 
 - `npm start`: play the source at http://localhost:8080
-- `npm test`: physics, collisions, resort and full runs. Look for `FAIL` lines as well as the exit code
+- `npm test`: physics, balance board, collisions, resort and full runs. Look for `FAIL` lines as well as the exit code
 - `npm run build`: make the itch.io zip, with the version from `package.json`
 - `npm run test:packaged -- <mode>`: play the built zip in a browser. Modes: `desk`, `phone`, `ios`, `iosold`, `home`, `homeapp`, `file`. Run two at most at once. Needs Playwright (see README)
 
@@ -31,6 +31,7 @@ A freeride snowboarding game for the browser, in plain JavaScript with Three.js.
 - **The build swaps exact text** from `src/` and stops if a piece is missing. If it stops, update the swap in `itch/build.mjs`; don't loosen the check.
 - **Saved progress:** `fall-line-*` in the source becomes `untracked-*` in the build. Renaming either loses players' progress.
 - **iPhone:** inside itch.io's frame, tilt has to use `devicemotion`, asked for from a tap. Full screen works only from a Home Screen icon, so that mode keeps clear of the notch with safe-area margins.
+- **Balance board:** an ESP32 that shows up as a Bluetooth gamepad (`src/js/boardpad.js`). Its firmware is a separate project. Twist is already mixed into its sideways axis, and its middle changes each time it's switched on. `test/board.mjs` copies the firmware's sums, so change both together.
 - Playwright's iPhones allow full screen and real ones don't, so tests must switch it off.
 
 ## Working on it
